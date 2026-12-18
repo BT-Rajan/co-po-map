@@ -118,6 +118,7 @@ render_header($course['code'] . ' · Outcomes', $user);
 <div class="toolbar">
     <a class="btn secondary" href="courses.php">← Courses</a>
     <a class="btn" href="course_mapping.php?id=<?= $courseId ?>">Open CO-PO mapping →</a>
+    <a class="btn secondary" href="syllabus.php?id=<?= $courseId ?>">Syllabus &amp; question bank →</a>
 </div>
 
 <div class="card">

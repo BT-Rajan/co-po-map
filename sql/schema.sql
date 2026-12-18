@@ -89,3 +89,34 @@ CREATE TABLE IF NOT EXISTS app_settings (
     value      TEXT        NOT NULL,
     updated_at TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
+
+-- Syllabus as entered by faculty: one row per unit, topics one per line.
+CREATE TABLE IF NOT EXISTS syllabus_units (
+    id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    course_id  INT UNSIGNED NOT NULL,
+    unit_no    TINYINT UNSIGNED NOT NULL,
+    title      VARCHAR(200) NOT NULL DEFAULT '',
+    topics     TEXT NOT NULL,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_unit (course_id, unit_no),
+    CONSTRAINT fk_unit_course FOREIGN KEY (course_id) REFERENCES courses (id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- Question bank items. source 'ai' rows are replaced on each generation; 'manual' rows are kept.
+CREATE TABLE IF NOT EXISTS question_items (
+    id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    course_id  INT UNSIGNED NOT NULL,
+    unit_no    TINYINT UNSIGNED NOT NULL,
+    topic      VARCHAR(200) NOT NULL DEFAULT '',
+    qtype      ENUM('mcq', 'short', 'long') NOT NULL,
+    question   TEXT NOT NULL,
+    opt_a      TEXT NULL,
+    opt_b      TEXT NULL,
+    opt_c      TEXT NULL,
+    opt_d      TEXT NULL,
+    correct    CHAR(1) NULL,
+    answer     TEXT NULL,
+    source     ENUM('ai', 'manual') NOT NULL DEFAULT 'manual',
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_qb_course FOREIGN KEY (course_id) REFERENCES courses (id) ON DELETE CASCADE
+) ENGINE=InnoDB;

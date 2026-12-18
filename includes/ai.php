@@ -56,18 +56,61 @@ function ai_suggest_mapping(array $cos, array $pos): array
 
 function ai_map_with_llm(array $cos, array $pos): array
 {
-    $coLines = implode("\n", array_map(fn ($c) => $c['co_code'] . ': ' . $c['description'], $cos));
     $poLines = implode("\n", array_map(fn ($p) => $p['po_code'] . ': ' . $p['description'], $pos));
+    $poIds = [];
+    foreach ($pos as $p) {
+        $poIds[strtoupper($p['po_code'])] = (int)$p['id'];
+    }
 
-    $prompt = "You are an accreditation expert for Outcome-Based Education (NBA style).\n"
-        . "Map each Course Outcome (CO) to the Program Outcomes (PO) it contributes to.\n"
-        . "Level 3 = high contribution, 2 = medium, 1 = low. Omit pairs with no real relationship.\n"
-        . "Respond with ONLY a JSON array, no prose, of objects shaped like:\n"
-        . '{"co":"CO1","po":"PO2","level":3,"reason":"one short sentence"}' . "\n\n"
-        . "Course Outcomes:\n{$coLines}\n\nProgram Outcomes:\n{$poLines}\n";
+    // One short request per CO. A single request for the whole matrix left the model no room to answer.
+    $rows = [];
+    foreach ($cos as $co) {
+        $coCode = strtoupper($co['co_code']);
+        $prompt = "You are an accreditation expert for Outcome-Based Education (NBA style).\n"
+            . "Task: find the Program Outcomes (PO) that this ONE Course Outcome (CO) actually develops.\n"
+            . "Work from the wording of this CO only. Do not write out your working; go straight to the answer.\n\n"
+            . "Levels: 3 = the CO's main purpose is this PO; 2 = the CO clearly develops it; 1 = the CO touches it lightly.\n\n"
+            . "Include a link when:\n"
+            . "- the CO asks the student to design, build, configure or apply something (PO3, PO5 when tools or platforms are named);\n"
+            . "- the CO asks for analysis of data, cost, risk or a problem (PO2);\n"
+            . "- the CO asks for investigation or comparison by experiment or benchmarking (PO4);\n"
+            . "- the CO involves a decision about money, budget, cost, value, or running a project or service (PO11);\n"
+            . "- the CO involves regulation, data protection, accountability or professional responsibility (PO6, PO8);\n"
+            . "- the CO involves a team, group roles or collaboration (PO9);\n"
+            . "- the CO requires documenting, reporting, or defining metrics or policies that others must read (PO10);\n"
+            . "- the CO requires keeping up with fast-changing technology or new models (PO12).\n\n"
+            . "Avoid:\n"
+            . "- linking a PO only because the subject is loosely related;\n"
+            . "- PO5 for a CO that does not name tools, platforms or techniques to apply;\n"
+            . "- PO6 or PO8 for a purely technical CO;\n"
+            . "- PO9 unless teams or collaboration are in the CO's wording;\n"
+            . "- more than three level-3 links for this CO;\n"
+            . "- duplicate CO-PO pairs.\n\n"
+            . "Output: return ONLY a JSON array, starting with '[' and ending with ']', with no text before or after. Each item is shaped like:\n"
+            . '{"co":"' . $coCode . '","po":"PO2","level":3,"reason":"one short sentence"}' . "\n\n"
+            . "Course Outcome:\n{$coCode}: {$co['description']}\n\nProgram Outcomes:\n{$poLines}\n";
 
-    $text = ai_call_llm($prompt);
+        $items = ai_parse_json_array(ai_call_llm($prompt));
+        foreach ($items as $item) {
+            $po = strtoupper(trim((string)($item['po'] ?? '')));
+            if (!isset($poIds[$po])) {
+                continue;
+            }
+            $level = max(1, min(3, (int)($item['level'] ?? 0)));
+            $rows[(int)$co['id'] . '-' . $poIds[$po]] = [
+                'co_id' => (int)$co['id'],
+                'po_id' => $poIds[$po],
+                'level' => $level,
+                'reason' => mb_substr(trim((string)($item['reason'] ?? 'Suggested by the AI')), 0, 500),
+            ];
+        }
+    }
+    return array_values($rows);
+}
 
+/** Pulls the JSON array out of a model reply, ignoring any text around it. */
+function ai_parse_json_array(string $text): array
+{
     $start = strpos($text, '[');
     $end = strrpos($text, ']');
     if ($start === false || $end === false || $end < $start) {
@@ -77,32 +120,7 @@ function ai_map_with_llm(array $cos, array $pos): array
     if (!is_array($items)) {
         throw new RuntimeException('the AI reply JSON could not be parsed');
     }
-
-    $coIds = [];
-    foreach ($cos as $c) {
-        $coIds[strtoupper($c['co_code'])] = (int)$c['id'];
-    }
-    $poIds = [];
-    foreach ($pos as $p) {
-        $poIds[strtoupper($p['po_code'])] = (int)$p['id'];
-    }
-
-    $rows = [];
-    foreach ($items as $item) {
-        $co = strtoupper(trim((string)($item['co'] ?? '')));
-        $po = strtoupper(trim((string)($item['po'] ?? '')));
-        if (!isset($coIds[$co], $poIds[$po])) {
-            continue;
-        }
-        $level = max(1, min(3, (int)($item['level'] ?? 0)));
-        $rows[$coIds[$co] . '-' . $poIds[$po]] = [
-            'co_id' => $coIds[$co],
-            'po_id' => $poIds[$po],
-            'level' => $level,
-            'reason' => mb_substr(trim((string)($item['reason'] ?? 'Suggested by the AI')), 0, 500),
-        ];
-    }
-    return array_values($rows);
+    return $items;
 }
 
 /**
