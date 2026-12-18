@@ -3,8 +3,8 @@ declare(strict_types=1);
 
 /*
  * CO-PO mapping engine.
- *  - With ANTHROPIC_API_KEY set: asks Claude to map each CO to the POs it supports (levels 1-3).
- *  - Without a key, or if the API call fails: an offline keyword-overlap engine.
+ *  - With a DeepSeek API key set: asks the model to map each CO to the POs it supports (levels 1-3).
+ *  - Without a key, or if the API call fails: an offline keyword/concept engine.
  */
 
 const AI_STOPWORDS = [
@@ -21,8 +21,8 @@ const AI_STOPWORDS = [
 function ai_engine_label(): string
 {
     return ai_api_key() !== ''
-        ? 'Claude (' . ai_model() . ')'
-        : 'Offline keyword engine (an admin can add the Claude key under AI Settings)';
+        ? 'DeepSeek (' . ai_model() . ')'
+        : 'Offline keyword engine (an admin can add the DeepSeek key under AI Settings)';
 }
 
 /**
@@ -36,14 +36,14 @@ function ai_suggest_mapping(array $cos, array $pos): array
         try {
             return [
                 'engine' => ai_engine_label(),
-                'rows' => ai_map_with_claude($cos, $pos),
+                'rows' => ai_map_with_llm($cos, $pos),
                 'warning' => null,
             ];
         } catch (Throwable $e) {
             return [
                 'engine' => 'Offline keyword engine',
                 'rows' => ai_map_offline($cos, $pos),
-                'warning' => 'Claude call failed (' . $e->getMessage() . '). Used the offline engine instead.',
+                'warning' => 'DeepSeek call failed (' . $e->getMessage() . '). Used the offline engine instead.',
             ];
         }
     }
@@ -54,7 +54,7 @@ function ai_suggest_mapping(array $cos, array $pos): array
     ];
 }
 
-function ai_map_with_claude(array $cos, array $pos): array
+function ai_map_with_llm(array $cos, array $pos): array
 {
     $coLines = implode("\n", array_map(fn ($c) => $c['co_code'] . ': ' . $c['description'], $cos));
     $poLines = implode("\n", array_map(fn ($p) => $p['po_code'] . ': ' . $p['description'], $pos));
@@ -66,16 +66,16 @@ function ai_map_with_claude(array $cos, array $pos): array
         . '{"co":"CO1","po":"PO2","level":3,"reason":"one short sentence"}' . "\n\n"
         . "Course Outcomes:\n{$coLines}\n\nProgram Outcomes:\n{$poLines}\n";
 
-    $text = ai_call_anthropic($prompt);
+    $text = ai_call_llm($prompt);
 
     $start = strpos($text, '[');
     $end = strrpos($text, ']');
     if ($start === false || $end === false || $end < $start) {
-        throw new RuntimeException('AI response did not contain a JSON array.');
+        throw new RuntimeException('the AI reply did not contain a JSON array');
     }
     $items = json_decode(substr($text, $start, $end - $start + 1), true);
     if (!is_array($items)) {
-        throw new RuntimeException('AI response JSON could not be parsed.');
+        throw new RuntimeException('the AI reply JSON could not be parsed');
     }
 
     $coIds = [];
@@ -99,34 +99,71 @@ function ai_map_with_claude(array $cos, array $pos): array
             'co_id' => $coIds[$co],
             'po_id' => $poIds[$po],
             'level' => $level,
-            'reason' => mb_substr(trim((string)($item['reason'] ?? 'Suggested by Claude')), 0, 500),
+            'reason' => mb_substr(trim((string)($item['reason'] ?? 'Suggested by the AI')), 0, 500),
         ];
     }
     return array_values($rows);
 }
 
-function ai_call_anthropic(string $prompt, ?string $apiKey = null, ?string $model = null): string
+/**
+ * Calls DeepSeek's OpenAI-compatible chat endpoint: POST {base_url}/chat/completions.
+ */
+function ai_call_llm(string $prompt, ?string $apiKey = null, ?string $model = null): string
 {
     $apiKey ??= ai_api_key();
     $model ??= ai_model();
     $payload = json_encode([
         'model' => $model,
+        'messages' => [
+            ['role' => 'system', 'content' => 'You are an accreditation expert. Answer exactly in the format requested.'],
+            ['role' => 'user', 'content' => $prompt],
+        ],
         'max_tokens' => 4096,
-        'messages' => [['role' => 'user', 'content' => $prompt]],
+        'temperature' => 0.2,
+        'stream' => false,
     ], JSON_THROW_ON_ERROR);
 
-    $ch = curl_init('https://api.anthropic.com/v1/messages');
-    curl_setopt_array($ch, [
+    $json = ai_http_json('POST', cfg()['ai']['base_url'] . '/chat/completions', $apiKey, $payload);
+    $text = $json['choices'][0]['message']['content'] ?? '';
+    if (!is_string($text) || trim($text) === '') {
+        throw new RuntimeException('the AI returned an empty reply');
+    }
+    return $text;
+}
+
+/** Returns the model ids this key can use, from GET {base_url}/models. */
+function ai_list_models(?string $apiKey = null): array
+{
+    $json = ai_http_json('GET', cfg()['ai']['base_url'] . '/models', $apiKey ?? ai_api_key(), null);
+    $ids = [];
+    foreach ($json['data'] ?? [] as $m) {
+        if (!empty($m['id']) && is_string($m['id'])) {
+            $ids[] = $m['id'];
+        }
+    }
+    sort($ids);
+    return $ids;
+}
+
+function ai_http_json(string $method, string $url, string $apiKey, ?string $body): array
+{
+    if ($apiKey === '') {
+        throw new RuntimeException('no API key is set');
+    }
+    $ch = curl_init($url);
+    $options = [
         CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_POST => true,
-        CURLOPT_POSTFIELDS => $payload,
         CURLOPT_TIMEOUT => 90,
         CURLOPT_HTTPHEADER => [
-            'content-type: application/json',
-            'x-api-key: ' . $apiKey,
-            'anthropic-version: 2023-06-01',
+            'Content-Type: application/json',
+            'Authorization: Bearer ' . $apiKey,
         ],
-    ]);
+    ];
+    if ($method === 'POST') {
+        $options[CURLOPT_POST] = true;
+        $options[CURLOPT_POSTFIELDS] = $body;
+    }
+    curl_setopt_array($ch, $options);
     $raw = curl_exec($ch);
     $status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
     $error = curl_error($ch);
@@ -137,15 +174,10 @@ function ai_call_anthropic(string $prompt, ?string $apiKey = null, ?string $mode
     }
     $json = json_decode((string)$raw, true);
     if ($status !== 200) {
-        throw new RuntimeException('HTTP ' . $status . ': ' . ($json['error']['message'] ?? 'unknown error'));
+        $message = $json['error']['message'] ?? 'unknown error';
+        throw new RuntimeException('HTTP ' . $status . ': ' . $message);
     }
-    $text = '';
-    foreach ($json['content'] ?? [] as $block) {
-        if (($block['type'] ?? '') === 'text') {
-            $text .= $block['text'];
-        }
-    }
-    return $text;
+    return is_array($json) ? $json : [];
 }
 
 /**

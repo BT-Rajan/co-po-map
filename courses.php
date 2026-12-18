@@ -111,7 +111,7 @@ render_header('Courses', $user);
                 <td><?= e($c['title']) ?></td>
                 <?php if ($isAdmin): ?><td><?= e($c['faculty_name']) ?></td><?php endif; ?>
                 <td><?= e($c['department'] ?? '—') ?></td>
-                <td><?= e($c['semester'] ?? '—') ?> / <?= e($c['academic_year'] ?? '—') ?></td>
+                <td class="nowrap"><?= e($c['semester'] ?? '—') ?> / <?= e($c['academic_year'] ?? '—') ?></td>
                 <td><?= (int)$c['co_count'] ?></td>
                 <td class="actions">
                     <a href="course_view.php?id=<?= (int)$c['id'] ?>">Outcomes</a>

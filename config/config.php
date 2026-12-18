@@ -10,9 +10,10 @@ return [
         'pass' => getenv('OBE_DB_PASS') ?: '',
     ],
     'ai' => [
-        // Leave empty to use the offline keyword engine instead of Claude.
-        'api_key' => getenv('ANTHROPIC_API_KEY') ?: '',
-        'model'   => getenv('OBE_AI_MODEL') ?: 'claude-haiku-5-5',
+        // Leave empty to use the offline keyword engine. DeepSeek uses an OpenAI-compatible API.
+        'api_key'  => getenv('DEEPSEEK_API_KEY') ?: '',
+        'base_url' => getenv('DEEPSEEK_BASE_URL') ?: 'https://api.deepseek.com',
+        'model'    => getenv('OBE_AI_MODEL') ?: 'deepseek-v4-flash',
     ],
     // Uploaded PDFs and the encryption key file. Keep this outside the web root in production.
     'storage_dir' => getenv('OBE_STORAGE_DIR') ?: dirname(__DIR__) . '/storage',

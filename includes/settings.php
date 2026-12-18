@@ -3,13 +3,12 @@ declare(strict_types=1);
 
 /*
  * Persistent app settings and AI key handling.
- * The Claude API key is encrypted (AES-256-CBC) before it is stored in app_settings.
+ * The DeepSeek API key is encrypted (AES-256-CBC) before it is stored in app_settings.
  * The encryption secret lives in storage/app.key, not in the database.
  */
 
-const AI_KEY_SETTING = 'anthropic_api_key';
+const AI_KEY_SETTING = 'deepseek_api_key';
 const AI_MODEL_SETTING = 'ai_model';
-const AI_MODELS = ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5', 'claude-fable-5-2'];
 
 function setting_get(string $name): ?string
 {
@@ -85,7 +84,7 @@ function ai_key_source(): string
 function ai_model(): string
 {
     $saved = setting_get(AI_MODEL_SETTING);
-    return ($saved !== null && in_array($saved, AI_MODELS, true)) ? $saved : cfg()['ai']['model'];
+    return ($saved !== null && $saved !== '') ? $saved : cfg()['ai']['model'];
 }
 
 function course_files_dir(): string

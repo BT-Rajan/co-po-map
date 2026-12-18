@@ -8,9 +8,16 @@ h1 { font-size: 24px; margin: 4px 0 16px; }
 .topbar { display: flex; align-items: center; gap: 24px; padding: 12px 24px; background: #1b2a4a; color: #fff; flex-wrap: wrap; }
 .topbar a { color: #dbe4ff; text-decoration: none; }
 .topbar .brand { font-weight: 700; color: #fff; font-size: 17px; }
-.topbar nav { display: flex; gap: 14px; flex: 1; flex-wrap: wrap; }
-.topbar nav a { padding-bottom: 2px; }
-.topbar nav a.active, .topbar nav a:hover { color: #fff; border-bottom: 2px solid #7fa4ff; }
+.mainnav { display: flex; align-items: center; gap: 4px; flex: 1; flex-wrap: wrap; }
+.mainnav > a, .dropbtn { color: #dbe4ff; text-decoration: none; padding: 8px 12px; border-radius: 6px; background: none; border: 0; font: inherit; cursor: pointer; }
+.mainnav > a:hover, .mainnav > a.active, .dropdown:hover > .dropbtn, .dropdown.active > .dropbtn, .dropbtn:focus { color: #fff; background: rgba(255, 255, 255, 0.12); }
+.mainnav > a.active { font-weight: 600; box-shadow: inset 0 -2px 0 #7fa4ff; border-radius: 6px 6px 0 0; }
+.dropdown { position: relative; }
+.dropmenu { display: none; position: absolute; top: 100%; left: 0; padding-top: 6px; z-index: 20; min-width: 220px; }
+.dropdown:hover .dropmenu, .dropdown:focus-within .dropmenu { display: block; }
+.dropinner { background: #fff; border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(20, 30, 60, 0.18); padding: 6px; display: flex; flex-direction: column; }
+.dropinner a { color: var(--ink); text-decoration: none; padding: 8px 12px; border-radius: 6px; font-size: 14px; white-space: nowrap; }
+.dropinner a:hover, .dropinner a.active { background: #e8edf7; color: var(--brand); }
 .who { font-size: 13px; color: #c9d3ea; }
 .container { max-width: 1200px; margin: 24px auto; padding: 0 16px; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 20px; margin-bottom: 20px; }
@@ -44,6 +51,7 @@ details form { margin-top: 8px; display: grid; gap: 6px; min-width: 300px; }
 details form .btn { justify-self: start; }
 .toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
 .table-wrap { overflow-x: auto; }
+.table-wrap table { min-width: 620px; }
 .matrix select { width: 64px; }
 .matrix td { text-align: center; }
 .matrix th.co-cell { text-align: left; white-space: nowrap; }
@@ -55,3 +63,4 @@ details form .btn { justify-self: start; }
 .footer { text-align: center; color: var(--muted); font-size: 12px; padding: 20px; }
 .login-box { max-width: 380px; margin: 60px auto; }
 .done { text-decoration: line-through; color: var(--muted); }
+.nowrap { white-space: nowrap; }

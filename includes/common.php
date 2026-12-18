@@ -139,19 +139,28 @@ function can_access_course(array $user, array $course): bool
     return $user['role'] === 'admin' || (int)$course['faculty_id'] === $user['id'];
 }
 
-function nav_links(array $user): array
+/**
+ * Top menu. A plain entry is ['href', 'label']; a group has 'children' and opens as a dropdown.
+ * Faculty see the teaching links; admins also get an Administration group.
+ */
+function nav_menu(array $user): array
 {
-    $links = [
-        ['dashboard.php', 'Dashboard'],
-        ['courses.php', 'Courses'],
-        ['todo.php', 'My To-Do'],
+    $menu = [
+        ['href' => 'dashboard.php', 'label' => 'Dashboard'],
+        ['href' => 'courses.php', 'label' => 'Courses'],
+        ['href' => 'todo.php', 'label' => 'My To-Do'],
     ];
     if ($user['role'] === 'admin') {
-        $links[] = ['admin_users.php', 'Faculty'];
-        $links[] = ['admin_po.php', 'Program Outcomes'];
-        $links[] = ['admin_settings.php', 'AI Settings'];
+        $menu[] = [
+            'label' => 'Administration',
+            'children' => [
+                ['href' => 'admin_users.php', 'label' => 'Faculty accounts'],
+                ['href' => 'admin_po.php', 'label' => 'Program outcomes'],
+                ['href' => 'admin_settings.php', 'label' => 'AI settings'],
+            ],
+        ];
     }
-    return $links;
+    return $menu;
 }
 
 function render_header(string $title, ?array $user = null): void
@@ -171,9 +180,23 @@ function render_header(string $title, ?array $user = null): void
 <?php if ($user): ?>
 <header class="topbar">
     <a class="brand" href="dashboard.php"><?= e($appName) ?></a>
-    <nav>
-        <?php foreach (nav_links($user) as [$href, $label]): ?>
-            <a href="<?= e($href) ?>" class="<?= $page === $href ? 'active' : '' ?>"><?= e($label) ?></a>
+    <nav class="mainnav">
+        <?php foreach (nav_menu($user) as $item): ?>
+            <?php if (isset($item['children'])):
+                $groupOpen = in_array($page, array_column($item['children'], 'href'), true); ?>
+                <div class="dropdown<?= $groupOpen ? ' active' : '' ?>">
+                    <button type="button" class="dropbtn" aria-haspopup="true"><?= e($item['label']) ?> ▾</button>
+                    <div class="dropmenu">
+                        <div class="dropinner">
+                            <?php foreach ($item['children'] as $child): ?>
+                                <a href="<?= e($child['href']) ?>" class="<?= $page === $child['href'] ? 'active' : '' ?>"><?= e($child['label']) ?></a>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+                </div>
+            <?php else: ?>
+                <a href="<?= e($item['href']) ?>" class="<?= $page === $item['href'] ? 'active' : '' ?>"><?= e($item['label']) ?></a>
+            <?php endif; ?>
         <?php endforeach; ?>
     </nav>
     <div class="who"><?= e($user['name']) ?> · <?= e(ucfirst($user['role'])) ?> · <a href="logout.php">Logout</a></div>

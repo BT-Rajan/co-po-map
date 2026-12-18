@@ -15,8 +15,8 @@ to-do list.
 | **Course Outcomes** | Add/edit/delete COs per course with Bloom level |
 | **CO-PO mapping** | "Run AI mapping" fills a CO × PO matrix (L/M/H). Manual edits are kept on re-runs. Average per PO shown. |
 | **Course PDFs** | Faculty (and admins) upload PDFs per course: view, download, delete. PDF only, 20 MB max, random stored names, access checked on every download |
-| **AI settings (admin)** | Admin saves the Anthropic API key and model in the app. The key is encrypted at rest and can be tested from the page |
-| **AI engine** | Claude when a key is set (environment variable or AI Settings); otherwise an offline keyword/concept engine |
+| **AI settings (admin)** | Admin saves the DeepSeek API key and model in the app. The key is encrypted at rest; test the connection or load the model list from the page |
+| **AI engine** | DeepSeek when a key is set (environment variable or AI settings); otherwise an offline keyword/concept engine |
 | **Faculty to-do list** | Personal tasks with due dates and optional course link; overdue flags |
 | **Dashboard** | Counts plus action items (add COs, run mapping, overdue tasks) |
 
@@ -54,19 +54,23 @@ Override with environment variables `OBE_DB_HOST`, `OBE_DB_PORT`, `OBE_DB_NAME`,
 
 If your XAMPP MySQL root has a password, set `OBE_DB_PASS` before running the installer.
 
-## Enabling Claude for the AI mapping
+## Enabling DeepSeek for the AI mapping
 
 Two options. Either one works.
 
-1. **In the app (admin):** sign in as admin, open **AI Settings**, paste the key, choose a model,
-   and click **Save settings**. Use **Test connection** to check the key. The key is encrypted
+1. **In the app (admin):** sign in as admin, open **Administration → AI settings**, paste the
+   DeepSeek API key, and click **Save settings**. Use **Test connection** to check the key and
+   model, or **Load model list** to see the model names your key can use. The key is encrypted
    with AES-256-CBC before it is stored in the database. The encryption secret is in
    `storage/app.key` (or `OBE_STORAGE_DIR`), not in the database. Back that file up with the database.
-2. **Environment variable:** `$env:ANTHROPIC_API_KEY = "sk-ant-..."` before starting the server.
+2. **Environment variable:** `$env:DEEPSEEK_API_KEY = "sk-..."` before starting the server.
    This overrides the saved key.
 
-On the CO-PO mapping screen the engine label shows which engine is active. If a Claude call
-fails (bad key, no network), the app falls back to the offline engine and shows the reason.
+Model names change over time. The default is `deepseek-v4-flash`. Override it with
+`OBE_AI_MODEL`, or pick a name in AI settings. `DEEPSEEK_BASE_URL` defaults to `https://api.deepseek.com`.
+
+On the CO-PO mapping screen the engine label shows which engine is active. If a DeepSeek call
+fails (bad key, no network, unknown model), the app falls back to the offline engine and shows the reason.
 
 ## Storage for uploaded PDFs and the key file
 
@@ -77,7 +81,7 @@ Uploaded PDFs and `app.key` are written to `storage/` inside the project by defa
 $env:OBE_STORAGE_DIR = "C:\obe-storage"
 ```
 
-If the Claude call fails with an SSL/certificate error on Windows, set `curl.cainfo` in
+If the DeepSeek call fails with an SSL/certificate error on Windows, set `curl.cainfo` in
 `php.ini` to a CA bundle file.
 
 ## Project layout
@@ -95,7 +99,7 @@ obe-app/
 ├── download_file.php      serves course PDFs after an access check
 ├── router.php             dev-server router that blocks internal folders
 ├── includes/common.php    DB, auth, CSRF, flash messages, layout
-├── includes/ai.php        AI mapping (Claude + offline engine)
+├── includes/ai.php        AI mapping (DeepSeek + offline engine)
 ├── includes/settings.php  app_settings, AI key encryption, storage paths
 ├── config/config.php      settings (env-overridable)
 ├── sql/schema.sql         database schema
