@@ -128,6 +128,7 @@ render_header($course['code'] . ' · CO-PO Mapping', $user);
         <input type="hidden" name="action" value="ai">
         <button class="btn" type="submit">✨ Run AI mapping</button>
     </form>
+    <a class="btn secondary" href="mapping_pdf.php?id=<?= $courseId ?>">⬇ Download PDF (A4)</a>
     <span class="muted">AI suggestions replace earlier AI suggestions. Manual cells stay as you set them.</span>
 </div>
 
