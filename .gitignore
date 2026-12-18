@@ -1,2 +1,4 @@
 config/config.local.php
+storage/app.key
+storage/course_files/
 *.log

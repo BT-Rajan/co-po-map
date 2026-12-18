@@ -38,6 +38,12 @@ if (is_post()) {
     if ($action === 'delete') {
         $course = fetch_course((int)($_POST['id'] ?? 0));
         if ($course && can_access_course($user, $course)) {
+            // Remove the course's PDF files from disk before the rows cascade-delete.
+            $files = $pdo->prepare('SELECT stored_name FROM course_files WHERE course_id = ?');
+            $files->execute([(int)$course['id']]);
+            foreach ($files->fetchAll() as $f) {
+                @unlink(course_files_dir() . '/' . $f['stored_name'] . '.pdf');
+            }
             $pdo->prepare('DELETE FROM courses WHERE id = ?')->execute([(int)$course['id']]);
             flash('success', "Course {$course['code']} deleted, with its outcomes and mappings.");
         } else {

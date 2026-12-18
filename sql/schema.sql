@@ -69,3 +69,23 @@ CREATE TABLE IF NOT EXISTS todos (
     CONSTRAINT fk_todo_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
     CONSTRAINT fk_todo_course FOREIGN KEY (course_id) REFERENCES courses (id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
+
+-- PDFs uploaded for a course. Files live in storage/course_files under random names.
+CREATE TABLE IF NOT EXISTS course_files (
+    id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    course_id     INT UNSIGNED NOT NULL,
+    uploaded_by   INT UNSIGNED NOT NULL,
+    original_name VARCHAR(255) NOT NULL,
+    stored_name   VARCHAR(64)  NOT NULL UNIQUE,
+    size_bytes    INT UNSIGNED NOT NULL,
+    created_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_file_course FOREIGN KEY (course_id) REFERENCES courses (id) ON DELETE CASCADE,
+    CONSTRAINT fk_file_user FOREIGN KEY (uploaded_by) REFERENCES users (id) ON DELETE RESTRICT
+) ENGINE=InnoDB;
+
+-- Key/value settings, e.g. the encrypted AI key and chosen model.
+CREATE TABLE IF NOT EXISTS app_settings (
+    name       VARCHAR(64) NOT NULL PRIMARY KEY,
+    value      TEXT        NOT NULL,
+    updated_at TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB;

@@ -20,10 +20,9 @@ const AI_STOPWORDS = [
 
 function ai_engine_label(): string
 {
-    $ai = cfg()['ai'];
-    return $ai['api_key'] !== ''
-        ? 'Claude (' . $ai['model'] . ')'
-        : 'Offline keyword engine (set ANTHROPIC_API_KEY to use Claude)';
+    return ai_api_key() !== ''
+        ? 'Claude (' . ai_model() . ')'
+        : 'Offline keyword engine (an admin can add the Claude key under AI Settings)';
 }
 
 /**
@@ -33,7 +32,7 @@ function ai_engine_label(): string
  */
 function ai_suggest_mapping(array $cos, array $pos): array
 {
-    if (cfg()['ai']['api_key'] !== '') {
+    if (ai_api_key() !== '') {
         try {
             return [
                 'engine' => ai_engine_label(),
@@ -106,11 +105,12 @@ function ai_map_with_claude(array $cos, array $pos): array
     return array_values($rows);
 }
 
-function ai_call_anthropic(string $prompt): string
+function ai_call_anthropic(string $prompt, ?string $apiKey = null, ?string $model = null): string
 {
-    $ai = cfg()['ai'];
+    $apiKey ??= ai_api_key();
+    $model ??= ai_model();
     $payload = json_encode([
-        'model' => $ai['model'],
+        'model' => $model,
         'max_tokens' => 4096,
         'messages' => [['role' => 'user', 'content' => $prompt]],
     ], JSON_THROW_ON_ERROR);
@@ -123,7 +123,7 @@ function ai_call_anthropic(string $prompt): string
         CURLOPT_TIMEOUT => 90,
         CURLOPT_HTTPHEADER => [
             'content-type: application/json',
-            'x-api-key: ' . $ai['api_key'],
+            'x-api-key: ' . $apiKey,
             'anthropic-version: 2023-06-01',
         ],
     ]);

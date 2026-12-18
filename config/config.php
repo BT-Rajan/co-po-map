@@ -14,4 +14,6 @@ return [
         'api_key' => getenv('ANTHROPIC_API_KEY') ?: '',
         'model'   => getenv('OBE_AI_MODEL') ?: 'claude-haiku-5-5',
     ],
+    // Uploaded PDFs and the encryption key file. Keep this outside the web root in production.
+    'storage_dir' => getenv('OBE_STORAGE_DIR') ?: dirname(__DIR__) . '/storage',
 ];

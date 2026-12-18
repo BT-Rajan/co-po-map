@@ -14,7 +14,9 @@ to-do list.
 | **Courses** | Admin creates courses and assigns a faculty; faculty create their own |
 | **Course Outcomes** | Add/edit/delete COs per course with Bloom level |
 | **CO-PO mapping** | "Run AI mapping" fills a CO × PO matrix (L/M/H). Manual edits are kept on re-runs. Average per PO shown. |
-| **AI engine** | Claude (`claude-haiku-5-5` by default) when `ANTHROPIC_API_KEY` is set; otherwise an offline keyword/concept engine |
+| **Course PDFs** | Faculty (and admins) upload PDFs per course: view, download, delete. PDF only, 20 MB max, random stored names, access checked on every download |
+| **AI settings (admin)** | Admin saves the Anthropic API key and model in the app. The key is encrypted at rest and can be tested from the page |
+| **AI engine** | Claude when a key is set (environment variable or AI Settings); otherwise an offline keyword/concept engine |
 | **Faculty to-do list** | Personal tasks with due dates and optional course link; overdue flags |
 | **Dashboard** | Counts plus action items (add COs, run mapping, overdue tasks) |
 
@@ -33,9 +35,12 @@ session-based login, role checks (faculty can only see their own courses).
 # 2. From the obe-app folder, create the database, tables and demo data:
 php scripts/install.php
 
-# 3. Start the app
-php -S 127.0.0.1:8080 -t .
+# 3. Start the app (router.php blocks direct URL access to internal folders;
+#    the upload limit flags allow PDFs up to 20 MB)
+php -d upload_max_filesize=20M -d post_max_size=21M -S 127.0.0.1:8080 router.php
 ```
+
+On XAMPP, set `upload_max_filesize = 20M` and `post_max_size = 21M` in `php.ini` instead of passing flags.
 
 Open http://127.0.0.1:8080 and sign in:
 
@@ -51,14 +56,26 @@ If your XAMPP MySQL root has a password, set `OBE_DB_PASS` before running the in
 
 ## Enabling Claude for the AI mapping
 
-```powershell
-$env:ANTHROPIC_API_KEY = "sk-ant-..."
-$env:OBE_AI_MODEL = "claude-haiku-5-5"   # optional, this is the default
-php -S 127.0.0.1:8080 -t .
-```
+Two options. Either one works.
+
+1. **In the app (admin):** sign in as admin, open **AI Settings**, paste the key, choose a model,
+   and click **Save settings**. Use **Test connection** to check the key. The key is encrypted
+   with AES-256-CBC before it is stored in the database. The encryption secret is in
+   `storage/app.key` (or `OBE_STORAGE_DIR`), not in the database. Back that file up with the database.
+2. **Environment variable:** `$env:ANTHROPIC_API_KEY = "sk-ant-..."` before starting the server.
+   This overrides the saved key.
 
 On the CO-PO mapping screen the engine label shows which engine is active. If a Claude call
 fails (bad key, no network), the app falls back to the offline engine and shows the reason.
+
+## Storage for uploaded PDFs and the key file
+
+Uploaded PDFs and `app.key` are written to `storage/` inside the project by default. Set
+`OBE_STORAGE_DIR` to put them somewhere else, which is recommended outside the web root:
+
+```powershell
+$env:OBE_STORAGE_DIR = "C:\obe-storage"
+```
 
 If the Claude call fails with an SSL/certificate error on Windows, set `curl.cainfo` in
 `php.ini` to a CA bundle file.
@@ -74,8 +91,12 @@ obe-app/
 ├── todo.php               faculty to-do list
 ├── admin_users.php        faculty & user management (admin)
 ├── admin_po.php           program outcomes (admin)
+├── admin_settings.php     AI settings: API key and model (admin)
+├── download_file.php      serves course PDFs after an access check
+├── router.php             dev-server router that blocks internal folders
 ├── includes/common.php    DB, auth, CSRF, flash messages, layout
 ├── includes/ai.php        AI mapping (Claude + offline engine)
+├── includes/settings.php  app_settings, AI key encryption, storage paths
 ├── config/config.php      settings (env-overridable)
 ├── sql/schema.sql         database schema
 ├── scripts/install.php    CLI installer and demo seed
@@ -87,3 +108,5 @@ obe-app/
 - Demo passwords are for local testing only. Change them (or delete the demo users) before any real deployment.
 - Run the app over HTTPS in any shared or production setting, and set `session.cookie_secure`.
 - The installer only seeds demo data into an empty database. To start again, drop `obe_app` and re-run it.
+- Re-running `php scripts/install.php` on an existing database adds any new tables (such as `course_files` and `app_settings`) and leaves the data alone.
+- Deleting a course also deletes its PDF files from storage.

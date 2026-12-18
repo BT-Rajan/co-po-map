@@ -149,6 +149,7 @@ function nav_links(array $user): array
     if ($user['role'] === 'admin') {
         $links[] = ['admin_users.php', 'Faculty'];
         $links[] = ['admin_po.php', 'Program Outcomes'];
+        $links[] = ['admin_settings.php', 'AI Settings'];
     }
     return $links;
 }
@@ -204,3 +205,5 @@ function bloom_select(string $name, ?string $selected): string
     }
     return $html . '</select>';
 }
+
+require_once __DIR__ . '/settings.php';
