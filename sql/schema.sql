@@ -1,0 +1,71 @@
+-- Outcome-Based Education (OBE) mapper schema
+-- Works on MariaDB 10.4+ and MySQL 5.7+. Run through: php scripts/install.php
+
+CREATE DATABASE IF NOT EXISTS obe_app CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE obe_app;
+
+CREATE TABLE IF NOT EXISTS users (
+    id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    name          VARCHAR(120) NOT NULL,
+    email         VARCHAR(190) NOT NULL UNIQUE,
+    password_hash VARCHAR(255) NOT NULL,
+    role          ENUM('admin', 'faculty') NOT NULL DEFAULT 'faculty',
+    department    VARCHAR(120) NULL,
+    active        TINYINT(1)   NOT NULL DEFAULT 1,
+    created_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS courses (
+    id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    code          VARCHAR(20)  NOT NULL UNIQUE,
+    title         VARCHAR(200) NOT NULL,
+    department    VARCHAR(120) NULL,
+    semester      VARCHAR(30)  NULL,
+    academic_year VARCHAR(20)  NULL,
+    faculty_id    INT UNSIGNED NOT NULL,
+    created_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_courses_faculty FOREIGN KEY (faculty_id) REFERENCES users (id) ON DELETE RESTRICT
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS course_outcomes (
+    id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    course_id   INT UNSIGNED NOT NULL,
+    co_code     VARCHAR(10)  NOT NULL,
+    description TEXT         NOT NULL,
+    bloom_level VARCHAR(20)  NULL,
+    UNIQUE KEY uq_co_code (course_id, co_code),
+    CONSTRAINT fk_co_course FOREIGN KEY (course_id) REFERENCES courses (id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS program_outcomes (
+    id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    po_code     VARCHAR(10) NOT NULL UNIQUE,
+    description TEXT        NOT NULL
+) ENGINE=InnoDB;
+
+-- A row exists only when the CO contributes to the PO. Level 1 = low, 2 = medium, 3 = high.
+CREATE TABLE IF NOT EXISTS co_po_mappings (
+    id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    co_id      INT UNSIGNED NOT NULL,
+    po_id      INT UNSIGNED NOT NULL,
+    level      TINYINT UNSIGNED NOT NULL,
+    source     ENUM('ai', 'manual') NOT NULL DEFAULT 'manual',
+    reason     VARCHAR(500) NULL,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_co_po (co_id, po_id),
+    CONSTRAINT fk_map_co FOREIGN KEY (co_id) REFERENCES course_outcomes (id) ON DELETE CASCADE,
+    CONSTRAINT fk_map_po FOREIGN KEY (po_id) REFERENCES program_outcomes (id) ON DELETE CASCADE,
+    CONSTRAINT chk_map_level CHECK (level BETWEEN 1 AND 3)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS todos (
+    id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    user_id    INT UNSIGNED NOT NULL,
+    course_id  INT UNSIGNED NULL,
+    title      VARCHAR(200) NOT NULL,
+    due_date   DATE NULL,
+    is_done    TINYINT(1)   NOT NULL DEFAULT 0,
+    created_at TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_todo_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+    CONSTRAINT fk_todo_course FOREIGN KEY (course_id) REFERENCES courses (id) ON DELETE SET NULL
+) ENGINE=InnoDB;
